@@ -32,7 +32,7 @@ if (db.prepare('SELECT COUNT(*) AS c FROM orders').get().c == 0) {
   ins.run('Anh Dũng', '0901000111', 'wash', 3, 45000, 'delivered', day(-2), day(0), day(0));
   ins.run('Chị Mai', '0901000222', 'wash_iron', 2, 60000, 'ready', day(-2), day(0), null);
   ins.run('Bác Tâm', '0901000333', 'wash_dry', 7, 126000, 'washing', day(-1), day(1), null);
-  ins.run('Chị Hạnh', '0901000444', 'wash_dry', 5, 100000, 'received', day(0), day(2), null);
+  ins.run('Chị Hạnh', '0901000444', 'wash_dry', 5, 90000, 'received', day(0), day(2), null);
 }
 
 function send(res, code, data) {
@@ -92,6 +92,9 @@ const server = createServer(async (req, res) => {
     if (['wash', 'wash_dry', 'wash_iron'].indexOf(b.service) < 0) return send(res, 400, {error: 'Chưa chọn dịch vụ'});
     var w = Number(b.weight);
     if (!(w > 0 && w <= 100)) return send(res, 400, {error: 'Số kg không hợp lệ'});
+    if (b.express !== undefined && typeof b.express !== 'boolean') {
+      return send(res, 400, {error: 'Trường express phải là kiểu boolean (true hoặc false)'});
+    }
     var isExpress = b.express === true;
     var info = db.prepare('INSERT INTO orders (customer,phone,service,weight,total,status,received_date,pickup_date,delivered_date,express) VALUES (?,?,?,?,?,?,?,?,?,?)')
       .run(String(b.customer).trim(), b.phone, b.service, w, calc(b.service, w, isExpress), 'received', day(0), isExpress ? day(0) : day(2), null, isExpress ? 1 : 0);

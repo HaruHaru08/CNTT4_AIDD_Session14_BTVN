@@ -134,3 +134,80 @@ test('Express migration preserves legacy orders without express column', async (
     await srv.cleanup();
   }
 });
+
+test('Discount boundary: 4.9 kg no discount, 5 kg and 5.1 kg receive 10% discount', async () => {
+  const srv = await startTestServer(4401);
+  try {
+    const cases = [
+      {weight: 4.9, expectedTotal: 98000},
+      {weight: 5, expectedTotal: 90000},
+      {weight: 5.1, expectedTotal: 91800},
+    ];
+
+    for (const c of cases) {
+      const res = await fetch(`${srv.baseUrl}/api/orders`, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({
+          customer: 'Khách Biên',
+          phone: '0901000666',
+          service: 'wash_dry',
+          weight: c.weight,
+        }),
+      });
+      assert.equal(res.status, 201);
+      const data = await res.json();
+      assert.equal(data.total, c.expectedTotal);
+    }
+  } finally {
+    await srv.cleanup();
+  }
+});
+
+test('Express validation: accepts boolean or omitted, rejects non-boolean with HTTP 400', async () => {
+  const srv = await startTestServer(4402);
+  try {
+    const validCases = [
+      {payload: {express: true}, expectedExpress: true},
+      {payload: {express: false}, expectedExpress: false},
+      {payload: {}, expectedExpress: false},
+    ];
+
+    for (const c of validCases) {
+      const res = await fetch(`${srv.baseUrl}/api/orders`, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({
+          customer: 'Khách Hợp Lệ',
+          phone: '0901000555',
+          service: 'wash',
+          weight: 2,
+          ...c.payload,
+        }),
+      });
+      assert.equal(res.status, 201);
+      const data = await res.json();
+      assert.equal(data.express, c.expectedExpress);
+    }
+
+    const invalidValues = ['true', 'false', 1, 0, null];
+    for (const val of invalidValues) {
+      const res = await fetch(`${srv.baseUrl}/api/orders`, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({
+          customer: 'Khách Sai Kiểu',
+          phone: '0901000555',
+          service: 'wash',
+          weight: 2,
+          express: val,
+        }),
+      });
+      assert.equal(res.status, 400, `Expected HTTP 400 for express=${JSON.stringify(val)}`);
+      const data = await res.json();
+      assert.ok(data.error);
+    }
+  } finally {
+    await srv.cleanup();
+  }
+});
